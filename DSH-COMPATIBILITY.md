@@ -10,11 +10,11 @@ the same evidence the same way; this is the copy for this package.
 | Item | Value |
 |---|---|
 | Host | Windows 11 (x64), build 19045 |
-| Node.js | v24.17.0 |
-| npm | 11.13.0 |
-| pnpm | 11.21.0 (rounds of 2026-10-16) · 11.28.5 (rounds of 2026-10-18, the host's current pnpm) |
-| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) |
-| Package under test | `dsh-model-everything` 0.1.0 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything` and `dsh-model-everything-gate`); published as `dsh-model-everything@0.1.0`, npm shasum `27687378…`, integrity `sha512-1Aai9…` |
+| Node.js | v24.17.0 (earlier rounds) · v24.22.3 (rounds of 2026-12-02) |
+| npm | 11.13.0 (earlier rounds) · 11.19.1 (rounds of 2026-12-02) |
+| pnpm | 11.21.0 |
+| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) · 2026-11-24 (0.2.3-alpha.2: three rows, Web page) · 2026-12-02 (0.2.3-alpha.3: three rows, host dispatch through NativeToolRegistry, Web page) |
+| Package under test | `dsh-model-everything` 0.7.2 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram`). The measured checkout printed 0.7.1; 0.7.2 changes only the version, the compatibility declaration and this evidence document, and `lib/` is byte-identical. |
 
 ## Method (one disposable dsh tree per version)
 
@@ -82,6 +82,33 @@ does not consult. The probe therefore runs from the dsh tree and lends the copy 
 | 0.2.2-rc.1 | 2026-11-05 | pass | pass (three rows: tools, gate `enabled: true`, diagram) | pass (skills and locale in the tarball) | pass (web boot, no "entry did not activate") | **pass** (`model_verify`, 2026-11-14) | pass |
 | 0.2.2-rc.3 | 2026-11-14 | pass | pass (three rows: tools, gate `enabled: true`, diagram) | pass | pass | pass (`model_verify`, 11 checks) | pass |
 | 0.2.2-rc.5 | 2026-11-19 | pass | pass (three rows: plugin, gate `enabled: true`, diagram `enabled: true`) | pass | pass | not probed (headless round) | pass |
+| 0.2.3-alpha.2 | 2026-11-24 | pass | pass (three rows: plugin, gate `enabled: true`, diagram `enabled: true`) | pass | pass | pass (`model_verify` from the shipped handler) | pass |
+| 0.2.3-alpha.3 | 2026-12-02 | pass | pass (three rows: plugin, gate `enabled: true`, diagram `enabled: true`) | pass | pass | pass (`model_verify` through `ctx.tools.execute()` on a `NativeToolRegistry`) | pass |
+
+### The 0.2.3 line: composable tool registries, and the alpha.1 package defect
+
+0.2.3-alpha.2 and 0.2.3-alpha.3 each got their own npm prefix and a fresh `DSH_HOME`, with
+Node.js 24.22.3. This package and its two siblings were added to one disposable `headless`
+profile with `file:` from their checkouts, and later to a `web` profile for the browser
+checks.
+
+The alpha.2 round installed, composed all three rows, booted to AUTH-only, and returned
+`model_verify` `pass` from the shipped handler. The Web round listed the plugin and opened its
+bundle page without a console error.
+
+The alpha.3 round meets the tool-executor change head on. The host replaced the tool executor
+with composable Native and PTC registries. The plugin needed no change: its tools register on
+`ctx.tools`, and a probe that mounts the real `ToolsService` with a `NativeToolRegistry` root
+sees every registered tool. A batch through `ctx.tools.execute()` returned the `model_verify`
+report with `verdict: pass`, so the host dispatch path, not only the handler, reaches the
+plugin. The gate and diagram rows also mounted; `diagram_render` returned
+`model-everything/diagram/render/v1` with `ok: true`.
+
+`0.2.3-alpha.1` is absent from `dsh.compatibility.dshReleases` on purpose. Its published npm
+package cannot boot: `dsh-app-boot@0.2.3-alpha.1` imports `EntryValidationError` from
+`@deepseek-ai/cordis-plugin-loader`, while `@deepseek-ai/dsh@0.2.3-alpha.1` pins the loader at
+`~1.1.0`, which does not export it. The failure happens before any plugin loads, so the release
+was not measurable and is not claimed.
 
 ### The 0.2.2 line: the releases the registry offers, and what changed under them
 
