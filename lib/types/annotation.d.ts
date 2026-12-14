@@ -126,3 +126,42 @@ export declare function prependBlock(document: DocumentLike | undefined, annotat
  * and the only thing a chip would be folded away from, so it goes.
  */
 export declare function withoutEmptyQuestion(block: string): string;
+/**
+ * The part of a composer the annotation writer needs.
+ *
+ * The host publishes a draft as plain text (`setDraft`) and, since 0.3.0, as a structured quote
+ * (`insertQuote`). A quote is an element in the draft, not a text run: the shipped annotation plugin folds a
+ * message by deleting text nodes before its own marker, and an element is outside that surgery. That is why
+ * the quote is preferred when the host offers it, and why the plain-text path stays as the fallback.
+ */
+export interface DraftSink {
+    state?: {
+        getSnapshot?: () => {
+            draft?: unknown;
+        };
+    };
+    setDraft?: (text: string) => void;
+    focus?: () => void;
+    insertQuote?: (text: string, labels: {
+        remove: string[];
+    }, summary?: string) => unknown;
+}
+/** What the writer chose, and whether the choice landed. */
+export interface AnnotationWrite {
+    mode: 'quote' | 'text' | 'empty';
+    wrote: boolean;
+}
+/** The collapsed label a quote shows in the composer, so the draft stays one readable line. */
+export declare function quoteSummary(text: string): string;
+/**
+ * Put an annotation block in the reader's draft, or take the previous one out.
+ *
+ * The block is appended after the reader's words. That is not cosmetic: the shipped annotation plugin deletes
+ * every text node before its own `Question:` marker, so a block placed in front of that marker is deleted with
+ * it. Appending keeps both annotation kinds in one message.
+ *
+ * When the host exposes `insertQuote`, the block becomes a quote whose display text is {@link quoteSummary}:
+ * the composer shows one chip, the sent message carries the whole block, and the annotation plugin's text-node
+ * fold has no text node to remove. A host without that API gets the old plain-text write.
+ */
+export declare function writeAnnotation(shell: DraftSink | undefined, text: string, previous: string): AnnotationWrite;

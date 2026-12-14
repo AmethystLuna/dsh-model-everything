@@ -351,7 +351,7 @@ And the gates around it:
 | `status-per-tool` | 3 | when every tool registers, the status says so and names nothing missing |
 | `code-inventory` | 3 | the sources and the tests were read, so the inventory below means something |
 | `diagram-mount` | 4 | the mount registers the three drawing tools and the annotate command |
-| `annotation` | 10 | a block says how many items, which drawing, and what each one marked |
+| `annotation` | 16 | a block says how many items, which drawing, and what each one marked |
 | `annotation-editor` | 7 | a contenteditable takes the block through insertHTML, with its angle brackets escaped |
 | `model-file` | 5 | a well-formed file is read, whatever its formatting |
 | `uml-complex` | 15 | state: a machine with nesting, a guard, a counter and a terminal state |
@@ -376,7 +376,7 @@ And the gates around it:
 | `automaton` | 29 | a well-formed automaton with a reachable accepting state passes |
 | `diagram` | 111 | a flowchart becomes boxes and labelled arrows |
 | `plantuml-corpus` | 64 | left to right direction lays the chain out along a row |
-| `client` | 45 | the declared client export is the built bundle the loader can execute |
+| `client` | 46 | the declared client export is the built bundle the loader can execute |
 | `render` | 177 | every verdict earns its own role |
 | `cycle-break` | 8 | Tarjan finds the cycle as one component and leaves the rest alone |
 | `layering` | 19 | a chain is one row per box |

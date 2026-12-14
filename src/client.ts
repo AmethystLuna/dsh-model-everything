@@ -17,7 +17,7 @@ import { palette, schemeNames, type Palette, type PaletteMode, type PaletteSchem
 import { render } from './render/index.js'
 import { toSvg } from './render/svg.js'
 import { viewModel } from './render/viewmodel.js'
-import { annotationBlock, annotationMessage, composerRect, fillComposer, findComposer, pageCensus, prependBlock, pushBlock, pushNote, sessionFromLocation, submitComposer, withoutEmptyQuestion, type DocumentLike } from './annotation.js'
+import { annotationBlock, annotationMessage, composerRect, fillComposer, findComposer, pageCensus, prependBlock, pushBlock, pushNote, sessionFromLocation, submitComposer, withoutEmptyQuestion, writeAnnotation, type DocumentLike } from './annotation.js'
 import { dismissOnBackdrop, fullScreenFrame, leavesFullScreen } from './frame.js'
 import { decorateTranscript, startTranscriptDecoration, type TranscriptDocument as TranscriptDocumentForClient } from './transcript.js'
 
@@ -722,23 +722,12 @@ let placedText = ''
  */
 function replaceBlock(text: string): boolean {
   const shell = draftShell()
-  if (shell === undefined || typeof shell.setDraft !== 'function') return false
-  const snapshot = shell.state?.getSnapshot?.()
-  const current = typeof snapshot?.draft === 'string' ? String(snapshot.draft) : ''
-  let rest = current
-  if (placedText !== '' && rest.includes(placedText)) rest = rest.split(placedText).join('')
-  rest = rest.replace(/^[\r\n]+/, '').replace(/\s+$/, '')
-  // Appended, not prepended. The annotation plugin folds a message by deleting every text node BEFORE its own
-  // marker; a block placed in front of that marker is deleted with it, which is how our note vanished whenever
-  // both kinds were sent together. After it, the block survives their fold.
-  const next = text === '' ? rest : (rest === '' ? text : rest + String.fromCharCode(10, 10) + text)
-  try {
-    shell.setDraft(next)
-    placedText = text
-    return true
-  } catch {
-    return false
-  }
+  if (shell === undefined) return false
+  // The writer prefers a structured quote when the host offers one: it is an element in the draft, so the
+  // annotation plugin's text-node fold cannot delete it, while the sent message still carries the full block.
+  const write = writeAnnotation(shell, text, placedText)
+  if (write.wrote) placedText = text
+  return write.wrote
 }
 
 /** The block for a list of notes, in the draft. An empty list removes it. */
@@ -1013,7 +1002,7 @@ function updateDockChip(): void {
     note.style.cssText = 'opacity:.75'
     el.appendChild(note)
     el.style.display = 'flex'
-    const cardRect = doc.querySelector('[data-composer-card]')?.getBoundingClientRect?.()
+    const cardRect = composerRect(doc)
     if (cardRect === undefined) { el.style.left = '16px'; el.style.top = '16px'; return }
     const w = Number(el.offsetWidth) || 100
     const h = Number(el.offsetHeight) || 24
@@ -1050,16 +1039,16 @@ function updateDockChip(): void {
   const surface = (findComposer(doc) ?? doc.querySelector('textarea, [contenteditable="true"]')) as any
   const rect = surface?.getBoundingClientRect?.()
   const cardEl = (doc.querySelector('[data-composer-card]') ?? null) as any
-  const seatEl = (cardEl?.closest?.('[data-composer-seat]') ?? null) as any
   const cardRect = cardEl?.getBoundingClientRect?.() ?? null
   void surface
   const width = Number(el.offsetWidth) || 100
   const height = Number(el.offsetHeight) || 26
   if (rect === undefined && cardRect === null) { el.style.left = '16px'; el.style.top = '16px'; return }
   const view = globalThis as { innerWidth?: number }
-  const anchor = cardRect ?? rect
-  const seatTop = seatEl?.getBoundingClientRect?.()?.top
-  const topEdge = Math.min(anchor.top, typeof seatTop === 'number' ? seatTop : anchor.top)
+  // The writing surface is the card's inset; aligning to the wider seat put this control at the column edge.
+  // Prefer the surface's own box when it has one, and fall back to the marked card.
+  const anchor = rect !== undefined && rect.width > 0 ? rect : cardRect
+  const topEdge = anchor.top
   // Left-aligned to the card, because the annotation plugin's own count sits on the right of the same strip and
   // two right-aligned controls would cover each other. Same row, opposite ends.
   const left = Math.max(8, Math.min(anchor.left, Number(view.innerWidth ?? 0) - width - 8))
@@ -1106,17 +1095,19 @@ function bumpDock(): void {
 function dockSlotView(React: ReactLike): () => unknown {
   return function DockSlot(): unknown {
     const [, setVersion] = (React.useState ?? ((initial: number) => [initial, () => {}] as [number, (next: number) => void]))(0) as [number, (next: number) => void]
+    const count = dockReact?.count ?? 0
     React.useEffect?.(() => {
-      dockSlotMounted = true
+      // The body layer keeps its job until this slot has actually measured the composer: a slot that renders
+      // before the composer has a box must not take the fallback down with it.
+      dockSlotMounted = false
       const listener = (): void => setVersion(dockVersion)
       dockSubs.add(listener)
       return () => { dockSubs.delete(listener); dockSlotMounted = false }
-    }, [])
+    }, [count])
     // The slot is full-width; the composer card is inset inside it. The count aligns with the card, so the
     // insets are measured from the card's own box rather than guessed - and re-measured when either side
     // changes size, which is what a dragged divider does.
     const [pad, setPad] = (React.useState ?? ((initial: { left: number; right: number }) => [initial, () => {}]))({ left: 0, right: 0 }) as [{ left: number; right: number }, (next: { left: number; right: number }) => void]
-    const [diag, setDiag] = (React.useState ?? ((initial: string) => [initial, () => {}]))('') as [string, (next: string) => void]
     React.useEffect?.(() => {
       const doc = (globalThis as { document?: any }).document
       const timer = (globalThis as { setTimeout?: (fn: () => void, ms: number) => unknown }).setTimeout
@@ -1129,10 +1120,9 @@ function dockSlotView(React: ReactLike): () => unknown {
           const s = slot.getBoundingClientRect()
           const c = card.getBoundingClientRect()
           const next = { left: Math.max(0, Math.round(c.left - s.left)), right: Math.max(0, Math.round(s.right - c.right)) }
+          if (!(s.width > 0 && c.width > 0)) return
           setPad(next)
-          // The numbers are shown in the control itself: a screenshot then answers what a console command would,
-          // and this loop stops being guesswork.
-          setDiag(' L' + String(next.left) + ' R' + String(next.right) + ' s' + String(Math.round(s.left)) + ' c' + String(Math.round(c.left)) + ' w' + String(Math.round(c.width)))
+          dockSlotMounted = true
         } catch { /* unmeasured insets are a cosmetic miss */ }
       }
       // The composer can be laid out after this mounts: the first measurements come back 0 and the control sits
@@ -1149,8 +1139,8 @@ function dockSlotView(React: ReactLike): () => unknown {
           watcher.observe(doc?.body)
         } catch { watcher = undefined }
       }
-      return () => { watcher?.disconnect(); scope.removeEventListener?.('resize', measure) }
-    }, [])
+      return () => { dockSlotMounted = false; watcher?.disconnect(); scope.removeEventListener?.('resize', measure) }
+    }, [count])
     const state = dockReact
     if (state === undefined || state.count === 0) return null
     // Measured at render time, not only in an effect: the effect can run before the host has laid the slot out,
@@ -1177,7 +1167,7 @@ function dockSlotView(React: ReactLike): () => unknown {
         type: 'button',
         onClick: () => state.handlers.onToggle(),
         style: { font: 'inherit', padding: '1px 8px', borderRadius: '9px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: 'inherit', cursor: 'pointer' },
-      }, t('pending') + ' ×' + String(state.count) + ' L' + String(livePad.left) + diag),
+      }, t('pending') + ' ×' + String(state.count)),
       React.createElement('button', {
         type: 'button',
         onClick: () => state.handlers.onSend(),
@@ -1836,10 +1826,10 @@ export default function factory(require: (name: string) => unknown): PluginShape
       // composer card" in the slot catalog. A slot is the supported way to sit there: the host owns the
       // position, the width and the surface, so this plugin stops computing coordinates in someone else's
       // layout. The body-level layer stays as the fallback for a host without this slot.
-      // The composer dock slot is not used: on this host its component renders before the composer has a box, and
-      // a hook-driven re-measure is not guaranteed - the count sat at the column edge until unrelated typing forced
-      // a re-render. The body layer measures itself on a retry schedule, which converges without hooks.
-      void dockSlotView
+      // Not every 0.3.x host renders this seat: measured on 0.3.0-rc.1, the register callback never ran. The
+      // registration stays for hosts that do render it; the body layer measures the composer itself and stays
+      // authoritative when the callback is absent.
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock' }, dockSlotView(React)))
     },
   }
 }

@@ -6,6 +6,7 @@
 import {
   annotationBlock, annotationMessage, findComposer, pageCensus, fillComposer, submitComposer,
   pushNote, pushBlock, prependBlock, composerRect, sessionFromLocation, withoutEmptyQuestion,
+  quoteSummary, writeAnnotation,
 } from '../../lib/annotation.js'
 
 let failures = 0
@@ -112,6 +113,82 @@ test('the session is read from the address, and a page with none says so', () =>
 test('the question line is removed only when it is the last thing', () => {
   if (withoutEmptyQuestion('a\n\nQuestion:') !== 'a') throw new Error('the trailing question was kept')
   if (withoutEmptyQuestion('Question:\nanswered') !== 'Question:\nanswered') throw new Error('a question with an answer was removed')
+})
+
+test('the writer prefers a quote when the host has one, and keeps the reader words', () => {
+  const block = annotationBlock([{ nodeId: 'n1', note: 'x' }, { nodeId: 'n2', note: 'y' }])
+  let draft = 'my own words'
+  const calls = []
+  const shell = {
+    state: { getSnapshot: () => ({ draft }) },
+    setDraft: (text) => { draft = text; calls.push(['set', text]) },
+    focus: () => calls.push(['focus']),
+    insertQuote: (text, labels, summary) => { calls.push(['quote', text, labels, summary]); draft = draft === '' ? text : draft + '\n\n' + text; return true },
+  }
+  const write = writeAnnotation(shell, block, '')
+  if (write.mode !== 'quote' || write.wrote !== true) throw new Error('mode: ' + JSON.stringify(write))
+  const quote = calls.find((call) => call[0] === 'quote')
+  if (quote === undefined || quote[1] !== block) throw new Error('the quote did not carry the block')
+  if (quote[2]?.remove?.length !== 0) throw new Error('the quote did not ask for no stripped labels')
+  if (quote[3] !== 'Diagram annotations ×2') throw new Error('summary: ' + String(quote[3]))
+  if (calls.some((call) => call[0] === 'set' && call[1].includes('Diagram annotations'))) throw new Error('the block was also written as plain text')
+  if (!draft.startsWith('my own words')) throw new Error('the reader words were lost: ' + draft)
+})
+
+test('a quote that the host refuses falls back to plain text', () => {
+  const block = annotationBlock([{ nodeId: 'n1', note: 'x' }])
+  let draft = 'my own words'
+  const shell = {
+    state: { getSnapshot: () => ({ draft }) },
+    setDraft: (text) => { draft = text },
+    insertQuote: () => false,
+  }
+  const write = writeAnnotation(shell, block, '')
+  if (write.mode !== 'text' || write.wrote !== true) throw new Error('mode: ' + JSON.stringify(write))
+  if (!draft.startsWith('my own words\n\nDiagram annotations - 1 item')) throw new Error('draft: ' + draft.slice(0, 60))
+})
+
+test('a quote that returns no confirmation also falls back', () => {
+  const block = annotationBlock([{ nodeId: 'n1', note: 'x' }])
+  let draft = 'my own words'
+  const shell = {
+    state: { getSnapshot: () => ({ draft }) },
+    setDraft: (text) => { draft = text },
+    insertQuote: () => undefined,
+  }
+  const write = writeAnnotation(shell, block, '')
+  if (write.mode !== 'text') throw new Error('an unconfirmed quote was reported as: ' + write.mode)
+  if (!draft.includes('Diagram annotations - 1 item')) throw new Error('the fallback did not land')
+})
+
+test('a quote acknowledgement is trusted even when the plain draft cannot show the quote body', () => {
+  const block = annotationBlock([{ nodeId: 'n1', note: 'x' }])
+  let draft = 'my own words'
+  const shell = {
+    state: { getSnapshot: () => ({ draft }) },
+    setDraft: (text) => { draft = text },
+    insertQuote: () => true,
+  }
+  const write = writeAnnotation(shell, block, '')
+  if (write.mode !== 'quote') throw new Error('a confirmed quote was reported as: ' + write.mode)
+})
+
+test('the previous block is replaced rather than stacked', () => {
+  const oldBlock = annotationBlock([{ nodeId: 'n1', note: 'old' }])
+  const newBlock = annotationBlock([{ nodeId: 'n2', note: 'new' }])
+  let draft = 'my own words\n\n' + oldBlock
+  const shell = { state: { getSnapshot: () => ({ draft }) }, setDraft: (text) => { draft = text } }
+  const write = writeAnnotation(shell, newBlock, oldBlock)
+  if (write.mode !== 'text') throw new Error('mode: ' + write.mode)
+  if (draft.includes(oldBlock)) throw new Error('the old block was kept')
+  if (!draft.endsWith(newBlock)) throw new Error('the new block is not last')
+  if (!draft.startsWith('my own words')) throw new Error('the reader words were lost')
+})
+
+test('a quote summary names the count without repeating the protocol', () => {
+  const block = annotationBlock([{ nodeId: 'n1' }, { nodeId: 'n2' }, { nodeId: 'n3' }])
+  if (quoteSummary(block) !== 'Diagram annotations ×3') throw new Error('summary: ' + quoteSummary(block))
+  if (quoteSummary('nothing to count') !== 'Diagram annotations') throw new Error('a block with no items got a count')
 })
 
 test('a census counts the page without reading what the reader typed', () => {
