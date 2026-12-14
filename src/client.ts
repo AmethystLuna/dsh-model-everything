@@ -97,6 +97,43 @@ export function themeMode(): PaletteMode {
   return 'light'
 }
 
+/**
+ * The standard props the host adds to every slot component from dsh 0.3.0.
+ *
+ * `useTheme` is a hook, so it is called during render and only when the host supplies it: the fallback
+ * below keeps a host without the theme plugin (and the bundle test without a page) working unchanged.
+ */
+export interface HostStandardProps {
+  useTheme?: (selector: (snapshot: { active?: { colorScheme?: unknown } }) => unknown) => unknown
+  useMobile?: () => unknown
+  useMediaQuery?: (query: string) => unknown
+}
+
+/** The host's resolved colour scheme, or undefined when this host does not publish the hook. */
+function hostMode(props: HostStandardProps): PaletteMode | undefined {
+  const useTheme = props.useTheme
+  if (typeof useTheme !== 'function') return undefined
+  const scheme = useTheme((snapshot) => snapshot?.active?.colorScheme)
+  return scheme === 'dark' || scheme === 'light' ? scheme : undefined
+}
+
+/** Whether the host reports a narrow viewport. A host without the hook is never "mobile". */
+function hostMobile(props: HostStandardProps): boolean {
+  const useMobile = props.useMobile
+  return typeof useMobile === 'function' ? Boolean(useMobile()) : false
+}
+
+/**
+ * Whether the board should take the compact layout: a mobile device or a viewport narrow enough that
+ * the zoom and scheme controls would wrap. The media query is what a desktop window resize changes; the
+ * device class is what a real phone reports.
+ */
+function hostCompact(props: HostStandardProps): boolean {
+  const useMediaQuery = props.useMediaQuery
+  const narrow = typeof useMediaQuery === 'function' ? Boolean(useMediaQuery('(max-width: 720px)')) : false
+  return hostMobile(props) || narrow
+}
+
 /** The background a drawing sits on, so a card does not paint dark lines on a dark page. */
 function surfaceStyle(colours: Palette): Record<string, string> {
   return { background: colours.background, color: colours.text, padding: '4px 0', overflowX: 'auto' }
@@ -361,7 +398,7 @@ function sourceOf(block: unknown): string | undefined {
   return asText(record(frame.meta)?.source)
 }
 
-function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<Palette>): unknown {
+function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<Palette>, mode?: PaletteMode): unknown {
   const block = (props.block ?? {}) as { args?: unknown }
   const source = sourceOf(props.block) ?? argOf(block.args, 'source')
   const asked = argOf(block.args, 'scheme')
@@ -376,7 +413,7 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
   // conversation view down with it.
   const hasDrawing = markup !== null || (typeof source === 'string' && source.trim() !== '')
   const useState = React.useState
-  if (useState === undefined) return cardSurface(React, source, markup, scheme, overrides, null, null, null)
+  if (useState === undefined) return cardSurface(React, source, markup, scheme, overrides, null, null, null, undefined, mode)
   const [annotate, setAnnotate] = useState(false)
   const [picked, setPicked] = useState<{ id: string } | null>(null)
   const [note, setNote] = useState('')
@@ -538,19 +575,20 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
         { document, dockChip: false },
       )
     : null
-  return cardSurface(React, source, markup, scheme, overrides, onPick, toggle, panel, { zoom: Number(zoom), onDismiss: () => setFull(false), full: Boolean(full), onZoom: (next: number) => setZoom(next), onFull: (next: boolean) => setFull(next) })
+  return cardSurface(React, source, markup, scheme, overrides, onPick, toggle, panel, { zoom: Number(zoom), onDismiss: () => setFull(false), full: Boolean(full), onZoom: (next: number) => setZoom(next), onFull: (next: boolean) => setFull(next) }, mode)
 }
 
 /** The drawing itself, plus whatever the reader is doing to it. One surface, drawn once. */
-function cardSurface(React: ReactLike, source: unknown, returned: string | null, scheme: PaletteScheme, overrides: Partial<Palette>, onClick: ((event: never) => void) | null, toggle: unknown, panel: unknown, view: { zoom: number; full: boolean; onZoom: (next: number) => void; onFull: (next: boolean) => void; onDismiss?: () => void } = { zoom: 1, full: false, onZoom: () => {}, onFull: () => {} }): unknown {
+function cardSurface(React: ReactLike, source: unknown, returned: string | null, scheme: PaletteScheme, overrides: Partial<Palette>, onClick: ((event: never) => void) | null, toggle: unknown, panel: unknown, view: { zoom: number; full: boolean; onZoom: (next: number) => void; onFull: (next: boolean) => void; onDismiss?: () => void } = { zoom: 1, full: false, onZoom: () => {}, onFull: () => {} }, mode?: PaletteMode): unknown {
   if (returned === null && (typeof source !== 'string' || source.trim() === '')) {
     return React.createElement('div', { style: { fontSize: '12px', opacity: 0.7 } }, 'no drawing in this call')
   }
   // A settled result already carries the drawing the file got; a running call has only its source. Either way
   // it is the same picture from the same renderer.
+  const surfaceMode = mode ?? themeMode()
   const drawn = returned === null
-    ? render({ source: String(source), folded: [] }, overrides, { mode: themeMode(), scheme })
-    : { markup: returned, refused: [] as string[], colours: palette(overrides, { mode: themeMode(), scheme }) }
+    ? render({ source: String(source), folded: [] }, overrides, { mode: surfaceMode, scheme })
+    : { markup: returned, refused: [] as string[], colours: palette(overrides, { mode: surfaceMode, scheme }) }
   // The drawing keeps its own size and shrinks only when it has to: stretched to the card's width, a two-box
   // diagram became a poster and the card stopped looking like the other cards. Zoom is the control for size.
   const scaled = drawn.markup.replace('<svg ', '<svg style="max-width: 100%; height: auto; display: block; margin: 0 auto" ')
@@ -1454,14 +1492,15 @@ async function probePush(text: string): Promise<string> {
   }
 }
 
-export function viewFor(React: ReactLike, overrides: Partial<Palette> = {}): (props: ToolCallProps) => unknown {
-  return (props: ToolCallProps): unknown => {
+export function viewFor(React: ReactLike, overrides: Partial<Palette> = {}): (props: ToolCallProps & HostStandardProps) => unknown {
+  return (props: ToolCallProps & HostStandardProps): unknown => {
+    const mode = hostMode(props)
     // A drawing is not a report: its card is the source, drawn by the renderer that wrote the file.
-    if (props.toolName === DRAWING_TOOL) return drawingCard(React, props, overrides)
+    if (props.toolName === DRAWING_TOOL) return drawingCard(React, props, overrides, mode)
     // The whole block goes to the view model: the host shapes it differently per phase (a lazy arguments
     // view while running, content blocks once settled), and only that module knows how to read it.
     const diagram = viewModel({ phase: props.phase, toolName: props.toolName, block: props.block })
-    const { canvas, colours } = paintWith(diagram, overrides, { mode: themeMode() })
+    const { canvas, colours } = paintWith(diagram, overrides, { mode: mode ?? themeMode() })
     const written = toSvg(canvas, colours, diagram.kind === 'none' ? diagram.caption : diagram.title + ': ' + diagram.caption)
     return React.createElement('div', {
       style: surfaceStyle(colours),
@@ -1477,27 +1516,31 @@ export function viewFor(React: ReactLike, overrides: Partial<Palette> = {}): (pr
  * it cannot be broken by a change to any tool's result shape. The source it draws is whatever is in its own
  * box.
  */
-export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}): () => unknown {
+export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}): (props?: HostStandardProps) => unknown {
   const h = (type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(type, props, ...children)
-  return function Whiteboard(): unknown {
+  return function Whiteboard(props: HostStandardProps = {}): unknown {
+    // Read the host's standard hooks once, before the board's own state: their presence is fixed for a
+    // mounted seat, so the hook order does not change between renders.
+    const mode = hostMode(props) ?? themeMode()
+    const mobile = hostCompact(props)
     const useState = React.useState as (<T>(initial: T) => [T, (next: T) => void]) | undefined
     if (useState === undefined) {
       // A host without hooks: the same board, read-only. It still draws, which is the part that matters.
       return h(
         'div',
-        { style: { padding: '8px' } },
+        { style: { padding: mobile ? '4px' : '8px' } },
         h('textarea', {
           value: WHITEBOARD_SAMPLE,
           readOnly: true,
           spellcheck: false,
-          rows: WHITEBOARD_SAMPLE.split('\n').length,
+          rows: mobile ? 4 : WHITEBOARD_SAMPLE.split('\n').length,
           style: { width: '100%', font: '12px ui-monospace, SFMono-Regular, Menlo, monospace' },
         }),
         // The picker is present but inert: a host without hooks cannot hold the choice, and hiding the
         // option would make the board look like it has none.
         h('select', { disabled: true, style: { margin: '4px 0', fontSize: '12px' } },
           ...schemeNames().map((name) => h('option', { value: name, selected: name === 'default' }, name))),
-        whiteboardBody(React, overrides, WHITEBOARD_SAMPLE, 1),
+        whiteboardBody(React, overrides, WHITEBOARD_SAMPLE, 1, 'default', [], mode),
       )
     }
     const [source, setSource] = useState(WHITEBOARD_SAMPLE)
@@ -1513,7 +1556,7 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
     const [pending, setPending] = useState<Array<{ nodeId: string; note: string }>>([])
     const [open, setOpen] = useState(false)
     React.useEffect?.(() => { try { return onMessageSent(() => { setPending([]); setStatus('') }) } catch { return undefined } }, [])
-    const drawn = drawSample(React, overrides, source, fit ? 0 : zoom, scheme, folded)
+    const drawn = drawSample(React, overrides, source, fit ? 0 : zoom, scheme, folded, mode)
     const document = (globalThis as { document?: DocumentLike }).document
     const caption = source.split(String.fromCharCode(10)).map((line) => line.trim()).find((line) => line !== '') ?? ''
     // The notes accumulate here; one structured message leaves for the session, not one raw fragment per note.
@@ -1555,13 +1598,13 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
       'data-dme-own': '1',
       value: source,
       spellcheck: false,
-      rows: Math.min(12, Math.max(4, String(source).split('\n').length)),
-      style: { width: '100%', boxSizing: 'border-box', font: '12px ui-monospace, SFMono-Regular, Menlo, monospace', padding: '6px', resize: 'vertical', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: TOKEN.text },
+      rows: mobile ? 4 : Math.min(12, Math.max(4, String(source).split('\n').length)),
+      style: { width: '100%', boxSizing: 'border-box', font: '12px ui-monospace, SFMono-Regular, Menlo, monospace', padding: mobile ? '4px' : '6px', resize: 'vertical', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: TOKEN.text },
       onInput: (event: { target?: { value?: unknown } }) => setSource(String(event?.target?.value ?? '')),
     })
     // Two rows: the tools that change the picture, then the mode and the scheme. One row folded on a narrow
     // pane and pushed the scheme out of reach, which is the one control a reader looks for by name.
-    const controlStyle = { fontSize: '11px', lineHeight: '18px', padding: '1px 7px', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: TOKEN.text, cursor: 'pointer' }
+    const controlStyle = { fontSize: mobile ? '10px' : '11px', lineHeight: mobile ? '16px' : '18px', padding: mobile ? '1px 5px' : '1px 7px', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: TOKEN.text, cursor: 'pointer' }
     const control = (label: string, onPress: () => void, title?: string): unknown => h('button', { type: 'button', title, onClick: onPress, style: controlStyle }, label)
     const controls = h(
       'div',
@@ -1595,7 +1638,7 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
     )
     return h(
       'div',
-      { style: { display: 'flex', flexDirection: 'column', gap: '4px', height: '100%', boxSizing: 'border-box', padding: '8px' } },
+      { style: { display: 'flex', flexDirection: 'column', gap: mobile ? '2px' : '4px', height: '100%', boxSizing: 'border-box', padding: mobile ? '4px' : '8px' } },
       textarea,
       controls,
       // The drawing takes the rest of the pane and scrolls inside it; the annotation surface floats above it,
@@ -1675,16 +1718,16 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
   }
 }
 
-function drawSample(React: ReactLike, overrides: Partial<Palette>, source: string, zoom: number, scheme: PaletteScheme, folded: string[] = []): unknown {
-  return whiteboardBody(React, overrides, source, zoom, scheme, folded)
+function drawSample(React: ReactLike, overrides: Partial<Palette>, source: string, zoom: number, scheme: PaletteScheme, folded: string[] = [], mode?: PaletteMode): unknown {
+  return whiteboardBody(React, overrides, source, zoom, scheme, folded, mode)
 }
 
 /** Render one source at one zoom, or say why it could not be drawn. */
-function whiteboardBody(React: ReactLike, overrides: Partial<Palette>, source: string, zoom: number, scheme: PaletteScheme = 'default', folded: string[] = []): unknown {
+function whiteboardBody(React: ReactLike, overrides: Partial<Palette>, source: string, zoom: number, scheme: PaletteScheme = 'default', folded: string[] = [], mode?: PaletteMode): unknown {
   if (String(source).trim() === '') {
     return React.createElement('p', { style: { fontSize: '12px', opacity: 0.7 } }, 'Paste Mermaid or PlantUML above.')
   }
-  const drawn = render({ source: String(source), folded }, overrides, { mode: themeMode(), scheme })
+  const drawn = render({ source: String(source), folded }, overrides, { mode: mode ?? themeMode(), scheme })
   // Zoom 0 is "fill the pane": the SVG scales to the width it is given, which is what an expanded tab wants.
   const zoomed =
     zoom === 0
@@ -1765,7 +1808,9 @@ export default function factory(require: (name: string) => unknown): PluginShape
   const hostRequire = require
   const React = hostRequire('react') as ReactLike
   return {
-    inject: ['slots'],
+    // `theme` and `uiResponsive` publish the `useTheme` / `useMobile` standard props the views read.
+    // Injecting them makes the plugin start after both exist, and unload with them.
+    inject: ['slots', 'theme', 'uiResponsive'],
     mount: (ctx: SlotContext, options: MountOptions = {}) => mountWhiteboard(React, ctx, options),
     apply(ctx: SlotContext) {
       services = ctx

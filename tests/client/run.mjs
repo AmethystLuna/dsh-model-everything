@@ -188,6 +188,48 @@ test('the theme probe reads the page surface, and falls back without one', () =>
   if (probe() !== 'light') throw new Error('the fallback is not light: ' + String(probe()))
 })
 
+test('the view takes the host colour scheme from useTheme, not only from the page surface', () => {
+  const { registrations } = loadBundle()
+  const plugin = registrations[0].factory(() => stubReact)
+  let component
+  plugin.apply({
+    slots: {
+      inject: (_slot, callback) => callback(),
+      register: (options, view) => {
+        if (options.name === 'tool.call.toolview') component = view
+      },
+    },
+  })
+  const props = {
+    phase: 'result',
+    toolName: 'model_verify',
+    block: {
+      args: { model: { schemaVersion: 1, init: 'a', states: [{ id: 'a' }, { id: 'b' }], transitions: [{ from: 'a', event: 'go', to: 'b' }] } },
+    },
+  }
+  const withTheme = (colorScheme) => (selector) => selector({ active: { colorScheme } })
+  const light = component({ ...props, useTheme: withTheme('light') })
+  const dark = component({ ...props, useTheme: withTheme('dark') })
+  const lightHtml = light.props?.dangerouslySetInnerHTML?.__html
+  const darkHtml = dark.props?.dangerouslySetInnerHTML?.__html
+  if (typeof lightHtml !== 'string' || typeof darkHtml !== 'string') throw new Error('a themed view rendered no svg')
+  if (lightHtml === darkHtml) throw new Error('useTheme did not reach the drawing palette')
+})
+
+test('the whiteboard narrows its padding and source box when the host is compact', () => {
+  const { registrations } = loadBundle()
+  const { registered } = applyWithSeats(registrations[0].factory(() => stubReact))
+  const body = registered.find((entry) => entry.options.name === 'sidebar.right.pane.tab')
+  const desktop = body.component({ useMobile: () => false, useMediaQuery: () => false })
+  const narrow = body.component({ useMobile: () => false, useMediaQuery: (query) => query === '(max-width: 720px)' })
+  const mobile = body.component({ useMobile: () => true, useMediaQuery: () => false })
+  if (desktop.props?.style?.padding !== '8px') throw new Error('desktop padding: ' + String(desktop.props?.style?.padding))
+  for (const [name, element] of [['narrow', narrow], ['mobile', mobile]]) {
+    if (element.props?.style?.padding !== '4px') throw new Error(name + ' padding: ' + String(element.props?.style?.padding))
+    if (!JSON.stringify(element).includes('rows":4')) throw new Error('the ' + name + ' source box still uses the desktop row count')
+  }
+})
+
 test('the whiteboard offers a colour scheme picker', () => {
   const { registrations } = loadBundle()
   const { registered } = applyWithSeats(registrations[0].factory(() => stubReact))

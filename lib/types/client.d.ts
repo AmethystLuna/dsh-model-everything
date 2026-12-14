@@ -49,6 +49,21 @@ export declare const TOOL_NAMES: string[];
  * to light. Never throws - a view that cannot read the document still draws.
  */
 export declare function themeMode(): PaletteMode;
+/**
+ * The standard props the host adds to every slot component from dsh 0.3.0.
+ *
+ * `useTheme` is a hook, so it is called during render and only when the host supplies it: the fallback
+ * below keeps a host without the theme plugin (and the bundle test without a page) working unchanged.
+ */
+export interface HostStandardProps {
+    useTheme?: (selector: (snapshot: {
+        active?: {
+            colorScheme?: unknown;
+        };
+    }) => unknown) => unknown;
+    useMobile?: () => unknown;
+    useMediaQuery?: (query: string) => unknown;
+}
 /** The whiteboard's seat key, in both the tab registry and the body slot. */
 export declare const WHITEBOARD_ID = "model-everything-diagram";
 /** What the whiteboard opens with: a diagram the reader can edit rather than an empty box. */
@@ -141,7 +156,7 @@ export declare function updateDockLayer(items: Array<{
  * counting a note that has already gone out is the plugin lying about its own state.
  */
 export declare function onMessageSent(listener: () => void): () => void;
-export declare function viewFor(React: ReactLike, overrides?: Partial<Palette>): (props: ToolCallProps) => unknown;
+export declare function viewFor(React: ReactLike, overrides?: Partial<Palette>): (props: ToolCallProps & HostStandardProps) => unknown;
 /**
  * The whiteboard: paste a diagram, get a drawing, zoom it.
  *
@@ -149,7 +164,7 @@ export declare function viewFor(React: ReactLike, overrides?: Partial<Palette>):
  * it cannot be broken by a change to any tool's result shape. The source it draws is whatever is in its own
  * box.
  */
-export declare function whiteboardFor(React: ReactLike, overrides?: Partial<Palette>): () => unknown;
+export declare function whiteboardFor(React: ReactLike, overrides?: Partial<Palette>): (props?: HostStandardProps) => unknown;
 export interface MountOptions {
     /** Injected so the suite can drive the poll without waiting. Defaults to `setTimeout`. */
     schedule?: (run: () => void, delay: number) => unknown;
