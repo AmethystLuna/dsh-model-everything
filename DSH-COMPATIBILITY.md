@@ -13,8 +13,8 @@ the same evidence the same way; this is the copy for this package.
 | Node.js | v24.17.0 (earlier rounds) · v24.22.3 (rounds of 2026-12-02) |
 | npm | 11.13.0 (earlier rounds) · 11.19.1 (rounds of 2026-12-02) |
 | pnpm | 11.21.0 |
-| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) · 2026-11-24 (0.2.3-alpha.2: three rows, Web page) · 2026-12-02 (0.2.3-alpha.3: three rows, host dispatch through NativeToolRegistry, Web page) |
-| Package under test | `dsh-model-everything` 0.7.2 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram`). The measured checkout printed 0.7.1; 0.7.2 changes only the version, the compatibility declaration and this evidence document, and `lib/` is byte-identical. |
+| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) · 2026-11-24 (0.2.3-alpha.2: three rows, Web page) · 2026-12-02 (0.2.3-alpha.3: three rows, host dispatch through NativeToolRegistry, Web page) · 2026-12-14 (0.3.0-rc.1: three rows, headless round, real reports from the installed copy) |
+| Package under test | `dsh-model-everything` 0.7.3 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram`). The measured checkout printed 0.7.2; 0.7.3 changes only the version, the compatibility declaration and this evidence document, and `lib/` is byte-identical. |
 
 ## Method (one disposable dsh tree per version)
 
@@ -62,6 +62,21 @@ does not consult. The probe therefore runs from the dsh tree and lends the copy 
 `@deepseek-ai` scope through a junction, removed again on the way out.
 
 ## Results
+
+### Round: 0.3.0-rc.1 (2026-12-14, headless)
+
+0.3.0-rc.1 was installed into its own npm prefix (664 packages) under one task scratch root, with Node.js 24.23.0, npm 11.21.3 and pnpm 11.21.0, and a fresh `DSH_HOME`. This package was packed with `npm pack` and installed as a `file:` tarball into a disposable `headless` profile, so the copy had no `node_modules` of its own and resolved its peers from the host tree. The same profile carried the two sibling tarballs for their own rounds.
+
+| step | result |
+|---|---|
+| `dsh plugin --profile compat add "file:…dsh-model-everything-0.7.2.tgz"` | pass — admitted without `allow-version` |
+| `--dump-config` | pass — rows `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram` present; no refusal |
+| the installed copy | pass — eight `skills/`, `locale/`, `gate/`, `diagram/`, `lib/`, `examples/` |
+| headless boot with a fake key | pass — reached the provider stage and stopped with `AUTH`; no plugin load error |
+| the installed copy's `lib/` | pass — all fourteen tools registered; `model_verify` on the installed `examples/control-dispatcher.json` returned `pass_with_findings` (schema `model-everything/verify/v1`, 22 checks); `diagram_render` returned SVG and a report |
+| `plugin remove` | pass — the three rows were gone from `--dump-config` |
+
+**What it does not establish**: a Web/desktop round (the UI halves were checked by the repository's client-bundle suites, not in a live page), loader-level composition beyond `--dump-config`, and a live model session (the boot stops at AUTH).
 
 | dsh release | date | install | mount row | contents | boot to AUTH | real call from the copy | uninstall |
 |---|---|---|---|---|---|---|---|
