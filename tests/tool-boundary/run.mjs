@@ -30,6 +30,7 @@ import { join } from 'node:path'
 
 import { Context } from '@deepseek-ai/cordis'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
+import { NativeToolRegistry, ToolExecutionPipeline } from '@deepseek-ai/dsh-tools/pipeline'
 import { modelVerifyTool } from '../../lib/tool.js'
 import { modelDataModelVerifyTool } from '../../lib/data-tool.js'
 import { modelConcurrencyScanTool } from '../../lib/concurrency-tool.js'
@@ -146,19 +147,26 @@ ctx.provide('systemPrompt', {
   getSectionOrder() { return 0 },
 })
 const runtime = new ToolRuntime(ctx)
+// dsh 0.3.0 selects a root registry per scope: without one, every lookup fails with
+// TOOL_REGISTRY_UNAVAILABLE. The native root includes the registrations this service
+// holds, which is what the agent loop installs in a native (non-PTC) composition.
+runtime.setRoot(new NativeToolRegistry('tool-boundary'))
 for (const definition of TOOL_DEFINITIONS) runtime.register(definition)
+const pipeline = new ToolExecutionPipeline(ctx, runtime)
 
 let callCounter = 0
 
 /** One model-facing call through the registry pipeline, exactly as the agent loop dispatches it. */
-function call(name, args) {
+async function call(name, args) {
   callCounter += 1
-  return runtime.execute({
-    callId: `tool-boundary-${String(callCounter)}`,
-    name,
-    arguments: args,
+  const callId = `tool-boundary-${String(callCounter)}`
+  const batch = await runtime.execute({
+    calls: [{ type: 'tool-call', id: callId, name, arguments: JSON.stringify(args) }],
     signal: new AbortController().signal,
   })
+  const entry = batch.results.find((result) => result.callId === callId)
+  if (entry === undefined) throw new Error(`the batch returned no result for ${callId}`)
+  return entry.result
 }
 
 // ---------------------------------------------------------------------------
@@ -1173,19 +1181,19 @@ await test('model_export: the nearest case — a refused export still answers, w
 // ---------------------------------------------------------------------------
 
 await test('the declared concurrency classifier opts valid calls into a parallel group', () => {
-  const mode = runtime.executionMode({ callId: 'schedule-1', name: 'model_verify', arguments: { model: MACHINE }, signal: new AbortController().signal })
+  const mode = pipeline.executionMode({ callId: 'schedule-1', name: 'model_verify', arguments: { model: MACHINE }, signal: new AbortController().signal })
   expectDeepEq(mode, { kind: 'parallel' }, 'a validated call is declared concurrency-safe by the tool')
 })
 
 await test('the nearest case — invalid arguments are scheduled exclusively rather than in parallel', () => {
-  const wrongShape = runtime.executionMode({ callId: 'schedule-2', name: 'model_verify', arguments: { modelPath: 42 }, signal: new AbortController().signal })
-  const wrongType = runtime.executionMode({ callId: 'schedule-3', name: 'model_verify', arguments: { model: MACHINE, maxStates: 'ten' }, signal: new AbortController().signal })
+  const wrongShape = pipeline.executionMode({ callId: 'schedule-2', name: 'model_verify', arguments: { modelPath: 42 }, signal: new AbortController().signal })
+  const wrongType = pipeline.executionMode({ callId: 'schedule-3', name: 'model_verify', arguments: { model: MACHINE, maxStates: 'ten' }, signal: new AbortController().signal })
   expectDeepEq(wrongShape, { kind: 'exclusive' }, 'a call that cannot run must not overlap a sibling')
   expectDeepEq(wrongType, { kind: 'exclusive' }, 'nor must one with a wrong-typed argument')
 })
 
 await test('the nearest case — an unknown tool is scheduled exclusively', () => {
-  const mode = runtime.executionMode({ callId: 'schedule-4', name: 'no_such_tool', arguments: {}, signal: new AbortController().signal })
+  const mode = pipeline.executionMode({ callId: 'schedule-4', name: 'no_such_tool', arguments: {}, signal: new AbortController().signal })
   expectDeepEq(mode, { kind: 'exclusive' }, 'an unresolvable call is never parallel')
 })
 
