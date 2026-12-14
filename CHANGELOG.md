@@ -2,13 +2,15 @@
 
 Reader-facing notes, newest first. A release names what changed for someone using the plugin, not which commits landed.
 
-## Unreleased
+## 0.8.0
 
 ### Added
 
 - **The whiteboard can hand a diagram note to the Host without touching the composer.** A note is sent through the
   `dme-annotation` command and injected as a `dme-annotation` user event before the next message. The note survives
   alongside other composer tools, and an empty question line is not injected.
+- **The message that carried a note shows a `图注 ×N` capsule underneath it.** The capsule is an occupant of the
+  host's `conversation.chat.user-actions` slot and does not measure or overlay the transcript.
 
 ## 0.7.0
 

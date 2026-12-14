@@ -144,6 +144,14 @@ export declare function annotationPanel(h: H, state: AnnotationState, actions: A
 /** Remember what would leave with the next message, and start watching for that message. */
 export declare function setPendingBlock(text: string): void;
 /**
+ * The capsule under the durable user message that carried the notes.
+ *
+ * This is a `conversation.chat.user-actions` occupant: the host allocates the row under the message, so no
+ * DOM measurement is involved. The host gives each occupant its `messageId`; a newly mounted message claims
+ * the batch published before it was sent, and a second batch clears the claim for the next message.
+ */
+export declare function annotationCapsuleView(React: ReactLike): any;
+/**
  * The dock, as a layer on `document.body`.
  *
  * A `position: fixed` node still positions against the nearest transformed ancestor, and the composer sits

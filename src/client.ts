@@ -61,6 +61,31 @@ export interface PluginShape {
  */
 let services: SlotContext | undefined
 
+/** Notes waiting for the next user message; the user-actions slot attaches them to that message. */
+let capsuleNotes: Array<{ nodeId: string; note: string }> = []
+let capsuleMessageId: string | undefined
+let capsuleEpoch = 0
+const capsuleListeners = new Set<() => void>()
+
+function setCapsule(notes: Array<{ nodeId: string; note: string }>): void {
+  capsuleNotes = notes.map((note) => ({ nodeId: note.nodeId, note: note.note }))
+  capsuleMessageId = undefined
+  capsuleEpoch += 1
+  for (const listener of Array.from(capsuleListeners)) {
+    try { listener() } catch { /* a capsule that cannot repaint must not break publishing */ }
+  }
+}
+
+/** Claim the next mounted durable user message for the wait-owned capsule. */
+function claimCapsule(messageId: string): void {
+  if (capsuleNotes.length === 0 || capsuleMessageId !== undefined) return
+  capsuleMessageId = messageId
+  capsuleEpoch += 1
+  for (const listener of Array.from(capsuleListeners)) {
+    try { listener() } catch { /* one slot occupant must not block the others */ }
+  }
+}
+
 export interface ToolCallProps {
   phase?: string
   toolName?: string
@@ -477,7 +502,7 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
   // The count has to clear when the message leaves, and the subscription must not be able to take the card
   // down with it: a hook that throws here unmounts the drawing, which reads as "the card did not render".
   React.useEffect?.(() => {
-    try { return onMessageSent(() => { setPending([]); setStatus('') }) } catch { return undefined }
+      try { return onMessageSent(() => { setPending([]); setStatus('') }) } catch { return undefined }
   }, [])
   const [zoom, setZoom] = useState(1)
   const [full, setFull] = useState(false)
@@ -683,6 +708,7 @@ async function publishNotes(caption: string, notes: Array<{ nodeId: string; note
       [],
     )
     if (!result.ok) return '加入失败：' + (result.error?.message ?? 'command refused')
+    setCapsule(notes)
     return '已加入 ' + String(notes.length) + ' 条图注，下一条消息会携带'
   } catch (error) {
     return '加入失败：' + (error instanceof Error ? error.message : String(error))
@@ -925,6 +951,48 @@ function attachSentChip(label: string): void {
     if (tries < 8) timer(attempt, 250)
   }
   timer(attempt, 300)
+}
+
+/**
+ * The capsule under the durable user message that carried the notes.
+ *
+ * This is a `conversation.chat.user-actions` occupant: the host allocates the row under the message, so no
+ * DOM measurement is involved. The host gives each occupant its `messageId`; a newly mounted message claims
+ * the batch published before it was sent, and a second batch clears the claim for the next message.
+ */
+export function annotationCapsuleView(React: ReactLike): any {
+  return function AnnotationCapsule(props: { messageId?: string }) {
+    const [, force] = (React.useState ?? ((initial: number) => [initial, () => {}] as [number, (next: number) => void]))(0) as [number, (next: number) => void]
+    React.useEffect?.(() => {
+      const listener = (): void => force(capsuleEpoch)
+      capsuleListeners.add(listener)
+      if (props.messageId !== undefined) claimCapsule(props.messageId)
+      return () => { capsuleListeners.delete(listener) }
+    }, [])
+    if (capsuleNotes.length === 0 || props.messageId === undefined || capsuleMessageId !== props.messageId) return null
+    const title = capsuleNotes
+      .map((note) => note.nodeId + (note.note === '' ? '' : ': ' + note.note))
+      .join(String.fromCharCode(10))
+    return React.createElement('button', {
+      type: 'button',
+      title,
+      'aria-label': '图注 ×' + String(capsuleNotes.length),
+      'data-dme-annotation-capsule': '1',
+      style: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '1px 8px',
+        borderRadius: '9px',
+        border: '1px solid var(--dsw-alias-border-l1, rgba(127,127,127,0.35))',
+        background: 'transparent',
+        color: 'var(--dsw-alias-label-secondary, #9aa0a6)',
+        font: 'inherit',
+        fontSize: '11px',
+        lineHeight: '18px',
+        cursor: 'default',
+      },
+    }, '图注 ×' + String(capsuleNotes.length))
+  }
 }
 
 /**
@@ -1822,6 +1890,12 @@ export default function factory(require: (name: string) => unknown): PluginShape
       // The whiteboard seat only exists on a host with the official right sidebar. Presence of the slot is
       // the capability check: if the callback never runs, this host has no sidebar and nothing is lost.
       ctx.slots.inject('sidebar.right.pane.tab', () => mountWhiteboard(React, ctx))
+      // The capsule is a host-allocated action row under the durable user message, not a DOM layer.
+      ctx.slots.inject('conversation.chat.user-actions', () => ctx.slots.register({
+        name: 'conversation.chat.user-actions',
+        id: 'dme-annotation',
+        order: 50,
+      }, annotationCapsuleView(React)))
     },
   }
 }
