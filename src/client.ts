@@ -33,6 +33,16 @@ export interface SlotContext {
     register: (options: Record<string, unknown>, component: unknown) => unknown
   }
   get?: (service: string) => unknown
+  /** Host Remote namespace: the command plane this page uses to hand a note to the Host. */
+  remote?: {
+    commands?: {
+      execute: (
+        sessionId: string,
+        line: string,
+        attachments: readonly unknown[],
+      ) => Promise<{ ok: boolean; error?: { message?: string } }>
+    }
+  }
 }
 
 export interface PluginShape {
@@ -107,6 +117,7 @@ export interface HostStandardProps {
   useTheme?: (selector: (snapshot: { active?: { colorScheme?: unknown } }) => unknown) => unknown
   useMobile?: () => unknown
   useMediaQuery?: (query: string) => unknown
+  sessionId?: string
 }
 
 /** The host's resolved colour scheme, or undefined when this host does not publish the hook. */
@@ -261,12 +272,13 @@ export interface AnnotationActions {
  */
 export function annotationPanel(h: H, state: AnnotationState, actions: AnnotationActions, options: { floating?: boolean; document?: DocumentLike; dockFix?: { dx: number; dy: number }; dockChip?: boolean } = {}): unknown {
   const button = (label: string, onClick: () => void, accent = false): unknown =>
-    h('button', { type: 'button', onClick, style: { fontSize: '12px', padding: '2px 8px', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: accent ? TOKEN.accent : TOKEN.text, cursor: 'pointer' } }, label)
+    h('button', { type: 'button', onClick: (event: { stopPropagation?: () => void }) => { event?.stopPropagation?.(); onClick() }, style: { fontSize: '12px', padding: '2px 8px', borderRadius: '6px', border: '1px solid ' + TOKEN.border, background: 'transparent', color: accent ? TOKEN.accent : TOKEN.text, cursor: 'pointer' } }, label)
   const editor = state.picked === null
     ? null
     : h(
         'div',
         {
+          onClick: (event: { stopPropagation?: () => void }) => event?.stopPropagation?.(),
           style: {
             ...(options.floating === false ? {} : { position: 'absolute', left: (state.anchor?.left ?? 10) + 'px', top: (state.anchor?.top ?? 10) + 'px', zIndex: 20 }),
             width: 'min(260px, calc(100% - 16px))', boxSizing: 'border-box',
@@ -462,8 +474,6 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
     if (Math.abs(dx) > 1 || Math.abs(dy) > 1) setDockFix((was) => ({ dx: was.dx + dx, dy: was.dy + dy }))
   })
   const [anchor, setAnchor] = useState<{ left: number; top: number } | undefined>(undefined)
-  // What would leave with the next message: the chip shows it, and the draft stays empty until Enter.
-  setPendingBlock(pending.length === 0 ? '' : annotationBlock(pending.map((item) => ({ ...item, caption }))))
   // The count has to clear when the message leaves, and the subscription must not be able to take the card
   // down with it: a hook that throws here unmounts the drawing, which reads as "the card did not render".
   React.useEffect?.(() => {
@@ -486,29 +496,7 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
   }
   const sendAll = (list: Array<{ nodeId: string; note: string }>): void => {
     if (list.length === 0) return
-    const text = annotationBlock(list.map((item) => ({ ...item, caption })))
-    void (async () => {
-      // The draft path runs FIRST and synchronously enough to answer the click. The command channel is a
-      // second attempt only after the note is already safe: a channel that hangs, refuses or silently does
-      // nothing must never be the thing a click waits on. Measured: it hung, and the button looked dead.
-      if (placeBlock(text)) {
-        const label = '图注 ×' + String(list.length)
-        // The button path is a send too: without this the count under the message only ever appeared when the
-        // reader pressed Enter, and a click left the message unmarked.
-        attachBelowBubble(label, '')
-        setSent('已发送 ' + label)
-        attachSentChip(label)
-        setStatus('已放入输入框并提交（' + String(list.length) + ' 条图注）')
-        setPending([])
-        submitDraft()
-        return
-      }
-      const said = prependBlock(document, list, caption)
-      setStatus(said)
-      if (!said.startsWith('已')) return
-      setPending([])
-      submitComposer(document)
-    })()
+    void publishNotes(caption, list).then((said) => setStatus(said))
   }
   const onPick = (event: { target?: { closest?: (selector: string) => { getAttribute?: (name: string) => string | null } | null } }): void => {
     if (!annotate) return
@@ -544,12 +532,6 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
       style: { fontSize: '11px', lineHeight: '16px', padding: '1px 6px', borderRadius: '9px', border: '1px solid ' + TOKEN.border, color: TOKEN.dim, whiteSpace: 'nowrap' },
     }, sent),
   )
-  // The dock is a body-level layer (see updateDockLayer); this panel keeps only the editor.
-  updateDockLayer(pending, open, {
-    onToggle: () => setOpen(!open),
-    onSend: () => sendAll(pending),
-    onRemove: (index: number) => setPending(pending.filter((_, at) => at !== index)),
-  })
   const panel = annotate
     ? annotationPanel(
         (type, options, ...children) => React.createElement(type, options, ...children),
@@ -562,7 +544,7 @@ function drawingCard(React: ReactLike, props: ToolCallProps, overrides: Partial<
             setPending(merged)
             setNote('')
             setPicked(null)
-            setStatus('已放入输入框，直接回车即可')
+            void publishNotes(caption, merged).then((said) => setStatus(said))
           },
           onAddAndSend: () => { if (picked === null) return; const merged = [...pending, { nodeId: picked.id, note }]; setNote(''); setPicked(null); sendAll(merged) },
           onSend: () => sendAll(pending),
@@ -678,6 +660,33 @@ function currentSessionId(): string | undefined {
     }
   }
   return undefined
+}
+
+/**
+ * Hand a batch of notes to the Host.
+ *
+ * This is the whole transport now: the note never enters the composer, so no other plugin can overwrite it,
+ * and the Host folds it into the next step as a sourced context message. The command is a Human command, not
+ * a model prompt; its result is UI-only.
+ */
+async function publishNotes(caption: string, notes: Array<{ nodeId: string; note: string; label?: string }>, sessionId?: string): Promise<string> {
+  if (notes.length === 0) return ''
+  const remote = services?.remote
+  const id = sessionId ?? currentSessionId()
+  if (remote?.commands?.execute === undefined || id === undefined) {
+    return '无法连接命令通道：这条图注没有交给会话'
+  }
+  try {
+    const result = await remote.commands.execute(
+      id,
+      '/dme-annotation ' + JSON.stringify({ caption, notes }),
+      [],
+    )
+    if (!result.ok) return '加入失败：' + (result.error?.message ?? 'command refused')
+    return '已加入 ' + String(notes.length) + ' 条图注，下一条消息会携带'
+  } catch (error) {
+    return '加入失败：' + (error instanceof Error ? error.message : String(error))
+  }
 }
 
 /** The conversation's draft, when this host exposes it: the one writer that keeps line breaks intact. */
@@ -1552,21 +1561,12 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
     // The notes accumulate here; one structured message leaves for the session, not one raw fragment per note.
     const sendAll = (list: Array<{ nodeId: string; note: string }>, submit: boolean): void => {
       if (list.length === 0) return
-      const text = annotationBlock(list.map((item) => ({ ...item, caption })))
-      void (async () => {
-        // The draft writer first: it is the writer the reader's keystrokes use, so line breaks survive.
-        if (placeBlock(text)) {
-          setStatus('已放入输入框并提交（' + String(list.length) + ' 条图注）')
-          setPending([])
-          if (submit) submitDraft()
-          return
-        }
-        const said = prependBlock(document, list, caption)
+      void publishNotes(caption, list, props.sessionId).then((said) => {
         setStatus(said)
         if (!said.startsWith('已')) return
         setPending([])
-        if (submit) submitComposer(document)
-      })()
+        if (submit) setPending([])
+      })
     }
     const addDraft = (): boolean => {
       if (picked === null) return false
@@ -1574,7 +1574,7 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
       setPending(merged)
       setNote('')
       setPicked(null)
-      setStatus('已放入输入框，直接回车即可')
+      void publishNotes(caption, merged, props.sessionId).then((said) => setStatus(said))
       return true
     }
     const addAndSend = (): void => {
@@ -1700,7 +1700,7 @@ export function whiteboardFor(React: ReactLike, overrides: Partial<Palette> = {}
                 onToggle: () => setOpen(!open),
                 onRemove: (index: number) => setPending(pending.filter((_, at) => at !== index)),
               },
-              { document },
+              { dockChip: false },
             )
           : null,
       ),
@@ -1800,7 +1800,7 @@ export default function factory(require: (name: string) => unknown): PluginShape
   return {
     // `theme` and `uiResponsive` publish the `useTheme` / `useMobile` standard props the views read.
     // Injecting them makes the plugin start after both exist, and unload with them.
-    inject: ['slots', 'theme', 'uiResponsive'],
+  inject: ['slots', 'theme', 'uiResponsive', 'remote', 'remote.commands'],
     mount: (ctx: SlotContext, options: MountOptions = {}) => mountWhiteboard(React, ctx, options),
     apply(ctx: SlotContext) {
       services = ctx
@@ -1822,14 +1822,6 @@ export default function factory(require: (name: string) => unknown): PluginShape
       // The whiteboard seat only exists on a host with the official right sidebar. Presence of the slot is
       // the capability check: if the callback never runs, this host has no sidebar and nothing is lost.
       ctx.slots.inject('sidebar.right.pane.tab', () => mountWhiteboard(React, ctx))
-      // The count belongs in the host's own dock above the composer card - "full-width entries above the
-      // composer card" in the slot catalog. A slot is the supported way to sit there: the host owns the
-      // position, the width and the surface, so this plugin stops computing coordinates in someone else's
-      // layout. The body-level layer stays as the fallback for a host without this slot.
-      // Not every 0.3.x host renders this seat: measured on 0.3.0-rc.1, the register callback never ran. The
-      // registration stays for hosts that do render it; the body layer measures the composer itself and stays
-      // authoritative when the callback is absent.
-      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock' }, dockSlotView(React)))
     },
   }
 }

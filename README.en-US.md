@@ -308,6 +308,10 @@ The whiteboard is a tab in the right sidebar: paste a source, get a drawing. It 
 one box when you click it. It reads no tool result at all, which is why a change on the tool side cannot break
 it.
 
+The whiteboard can leave notes on nodes: turn on the note mode, click a node, and write or leave the text empty.
+The note is not written into the composer. It goes through the Host command channel, and before the next message
+the Host injects the group with source `dme-annotation`, so the model answers the nodes one by one.
+
 **Injected routing prompt** is the second component, switched on its own. It covers what text routing cannot: the catalog line is cut at 500 characters, and more to the point, a session that never decides to load a skill is never routed by anything.
 
 It injects a message (about 3.2k characters) into the session. It carries four things: which skill to load when it is unclear which applies, what each skill answers, what each tool does **and what it does not prove**, and how to read a report (`verdict`, never `ok`; `skip` is not `pass`). **The rule - load the skill, do not answer from memory - is stated at the start and restated at the end.** That is measured, not stylistic: with one statement, a request the session believed it could answer itself (a migration) loaded no skill and ran no tool; stated at both ends, it did both, and a control task was not over-triggered.

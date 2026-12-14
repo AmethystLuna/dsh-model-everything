@@ -76,23 +76,19 @@ test('the factory returns a plugin that injects the slot service', () => {
   if (typeof plugin.apply !== 'function') throw new Error('no apply')
 })
 
-test('the count asks for the composer dock, and keeps a fallback when the seat is absent', () => {
+test('the decorative dock seat is gone: notes travel by command, not by the composer', () => {
   const { registrations } = loadBundle()
   const plugin = registrations[0].factory(() => stubReact)
   const asked = []
-  const registered = []
   plugin.apply({
     slots: {
       inject: (slot, callback) => {
         asked.push(slot)
-        if (slot === 'conversation.input.dock') callback()
       },
-      register: (options, component) => registered.push({ options, component }),
+      register: () => {},
     },
   })
-  if (!asked.includes('conversation.input.dock')) throw new Error('the dock seat was not requested')
-  const dock = registered.find((entry) => entry.options.name === 'conversation.input.dock')
-  if (dock === undefined || typeof dock.component !== 'function') throw new Error('the dock produced no component')
+  if (asked.includes('conversation.input.dock')) throw new Error('the old dock seat is still requested')
 })
 
 /** A host that offers both seats, with the tab registry the sidebar expects. */

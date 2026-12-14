@@ -2,6 +2,14 @@
 
 Reader-facing notes, newest first. A release names what changed for someone using the plugin, not which commits landed.
 
+## Unreleased
+
+### Added
+
+- **The whiteboard can hand a diagram note to the Host without touching the composer.** A note is sent through the
+  `dme-annotation` command and injected as a `dme-annotation` user event before the next message. The note survives
+  alongside other composer tools, and an empty question line is not injected.
+
 ## 0.7.0
 
 Six drawing features and the fixes that came out of turning every picture on its side.

@@ -202,6 +202,7 @@ node tests/status-per-tool/run.mjs
 node tests/code-inventory/run.mjs
 node tests/diagram-mount/run.mjs
 node tests/annotation/run.mjs
+node tests/injection/run.mjs
 node tests/annotation-editor/run.mjs
 node tests/model-file/run.mjs
 node tests/uml-complex/run.mjs
@@ -352,6 +353,7 @@ And the gates around it:
 | `code-inventory` | 3 | the sources and the tests were read, so the inventory below means something |
 | `diagram-mount` | 4 | the mount registers the three drawing tools and the annotate command |
 | `annotation` | 16 | a block says how many items, which drawing, and what each one marked |
+| `injection` | 3 | the context is a framed reminder that names the notes and escapes a closing tag |
 | `annotation-editor` | 7 | a contenteditable takes the block through insertHTML, with its angle brackets escaped |
 | `model-file` | 5 | a well-formed file is read, whatever its formatting |
 | `uml-complex` | 15 | state: a machine with nesting, a guard, a counter and a terminal state |

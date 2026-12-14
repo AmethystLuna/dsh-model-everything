@@ -24,6 +24,17 @@ export interface SlotContext {
         register: (options: Record<string, unknown>, component: unknown) => unknown;
     };
     get?: (service: string) => unknown;
+    /** Host Remote namespace: the command plane this page uses to hand a note to the Host. */
+    remote?: {
+        commands?: {
+            execute: (sessionId: string, line: string, attachments: readonly unknown[]) => Promise<{
+                ok: boolean;
+                error?: {
+                    message?: string;
+                };
+            }>;
+        };
+    };
 }
 export interface PluginShape {
     inject: string[];
@@ -63,6 +74,7 @@ export interface HostStandardProps {
     }) => unknown) => unknown;
     useMobile?: () => unknown;
     useMediaQuery?: (query: string) => unknown;
+    sessionId?: string;
 }
 /** The whiteboard's seat key, in both the tab registry and the body slot. */
 export declare const WHITEBOARD_ID = "model-everything-diagram";
