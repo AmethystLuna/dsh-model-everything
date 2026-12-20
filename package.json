@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-everything",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Modeling abstraction, architecture visualisation and automated review for designs and code, including a refactoring harness: draw a Mermaid or PlantUML source and measure its structure, executable verification of machines and protocols with before/after regression, data-model and migration checks, concurrency claim routing, export to external checkers, dependency-graph review, and report diffing. Native plugin for DeepSeek Harness (dsh).",
   "type": "module",
   "main": "lib/index.js",
@@ -38,7 +38,7 @@
   ],
   "dsh": {
     "engines": {
-      "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1"
+      "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4"
     },
     "category": "tools/dev",
     "displayName": "dsh-model-everything",
@@ -46,7 +46,7 @@
       "patch": "./cordis.patch.yml"
     },
     "compatibility": {
-      "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
+      "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
       "dshReleases": {
         "0.1.7-alpha.2": "compatible",
         "0.1.7-rc.1": "compatible",
@@ -66,7 +66,8 @@
         "0.2.2-rc.5": "compatible",
         "0.2.3-alpha.2": "compatible",
         "0.2.3-alpha.3": "compatible",
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.3.0-rc.4": "compatible"
       },
       "profiles": [
         "headless",
@@ -86,39 +87,39 @@
     "bump": "node scripts/bump-version.mjs",
     "test:cards": "node tests/presentation/run.mjs && node tests/automaton/run.mjs && node tests/routing/run.mjs",
     "coverage": "c8 --reporter=text --exclude-after-remap=false npm run test:engine",
-      "test:engine": "npm run build && node tests/engine/run.mjs && node tests/design-engine/run.mjs && node tests/catalog/run.mjs && node tests/data-engine/run.mjs && node tests/concurrency/run.mjs && node tests/uml/run.mjs && node tests/uml-families/run.mjs && node tests/uml-capability/run.mjs && node tests/uml-docs/run.mjs && node tests/report-contract/run.mjs && node tests/report-views/run.mjs && node tests/next-steps/run.mjs && node tests/doc-paths/run.mjs && node tests/docs-paths/run.mjs && node tests/tool-schema/run.mjs && node tests/tool-defaults/run.mjs && node tests/diff-claims/run.mjs && node tests/suite-registry/run.mjs && node tests/intent/run.mjs && node tests/check-status/run.mjs && node tests/summary-counters/run.mjs && node tests/edit-refusals/run.mjs && node tests/export-warnings/run.mjs && node tests/diff-families/run.mjs && node tests/diff-next-steps/run.mjs && node tests/compose-inputs/run.mjs && node tests/datamodel-inputs/run.mjs && node tests/des-vs-uml/run.mjs && node tests/scan-vs-compose/run.mjs && node tests/review-vs-verify/run.mjs && node tests/edit-ops/run.mjs && node tests/route-causality/run.mjs && node tests/layout-growth/run.mjs && node tests/ports-sides/run.mjs && node tests/text-wrap/run.mjs && node tests/row-spacing/run.mjs && node tests/card-contract/run.mjs && node tests/card-vs-text/run.mjs && node tests/checks-line/run.mjs && node tests/reading-order/run.mjs && node tests/verdict-table/run.mjs && node tests/model-hash/run.mjs && node tests/schema-registry/run.mjs && node tests/export-artifacts/run.mjs && node tests/client-bundle/run.mjs && node tests/packaging/run.mjs && node tests/tarball/run.mjs && node tests/locale-pairs/run.mjs && node tests/gate-text/run.mjs && node tests/examples/run.mjs && node tests/diagram-card/run.mjs && node tests/diagram-diff/run.mjs && node tests/reading-shapes/run.mjs && node tests/diagram-review/run.mjs && node tests/diagram-out/run.mjs && node tests/card-blocks/run.mjs && node tests/uml-hash/run.mjs && node tests/gate-config/run.mjs && node tests/tool-timeouts/run.mjs && node tests/full-path/run.mjs && node tests/release-steps/run.mjs && node tests/config-live/run.mjs && node tests/refusal-schema/run.mjs && node tests/view-agreement/run.mjs && node tests/shape-dispatch/run.mjs && node tests/abort/run.mjs && node tests/component-claims/run.mjs && node tests/status-per-tool/run.mjs && node tests/code-inventory/run.mjs && node tests/diagram-mount/run.mjs && node tests/annotation/run.mjs && node tests/injection/run.mjs && node tests/annotation-editor/run.mjs && node tests/model-file/run.mjs && node tests/uml-complex/run.mjs && node tests/export-extras/run.mjs && node tests/version/run.mjs && node tests/compatibility/run.mjs && node tests/apply-smoke.mjs && node tests/memory/run.mjs && node tests/skills/run.mjs && node tests/gate/run.mjs && node tests/skill-routing/run.mjs && node tests/toolset/run.mjs && node tests/principles/run.mjs && node tests/feature-checklist/run.mjs && node tests/usage/run.mjs && node tests/translation/run.mjs && node tests/documentation/run.mjs && node tests/contributing/run.mjs && node tests/routing-map/run.mjs && node tests/report-reading/run.mjs && node tests/structure/run.mjs && node tests/automaton/run.mjs && node tests/diagram/run.mjs && node tests/plantuml-corpus/run.mjs && node tests/client/run.mjs && node tests/render/run.mjs && node tests/cycle-break/run.mjs && node tests/layering/run.mjs && node tests/ordering/run.mjs && node tests/coords/run.mjs && node tests/channels/run.mjs && node tests/components/run.mjs && node tests/placement/run.mjs && node tests/jog/run.mjs && node tests/separate/run.mjs && node tests/lift/run.mjs && node tests/repair/run.mjs && node tests/ports/run.mjs && node tests/labels/run.mjs && node tests/blocks/run.mjs && node tests/skill-table/run.mjs && node tests/names/run.mjs && node tests/clearance/run.mjs && node tests/arrows/run.mjs && node tests/directives/run.mjs && node tests/declaration/run.mjs && node tests/boundary/run.mjs && node tests/edge/run.mjs && node tests/note/run.mjs && node tests/marked-edge/run.mjs && node tests/resolve/run.mjs && node tests/page-blocks/run.mjs && node tests/mermaid-node/run.mjs && node tests/mermaid-chain/run.mjs && node tests/presentation/run.mjs && node tests/routing/run.mjs && node tests/tool-routing/run.mjs && node tests/tools/run.mjs && node tests/baseline/run.mjs && node tests/granularity/run.mjs && node tests/exporters/run.mjs && node tests/report-view/run.mjs && node tests/contracts/run.mjs && node tests/tool-boundary/run.mjs && node tests/negatives/run.mjs && node tests/external/run.mjs",
+    "test:engine": "npm run build && node tests/engine/run.mjs && node tests/design-engine/run.mjs && node tests/catalog/run.mjs && node tests/data-engine/run.mjs && node tests/concurrency/run.mjs && node tests/uml/run.mjs && node tests/uml-families/run.mjs && node tests/uml-capability/run.mjs && node tests/uml-docs/run.mjs && node tests/report-contract/run.mjs && node tests/report-views/run.mjs && node tests/next-steps/run.mjs && node tests/doc-paths/run.mjs && node tests/docs-paths/run.mjs && node tests/tool-schema/run.mjs && node tests/tool-defaults/run.mjs && node tests/diff-claims/run.mjs && node tests/suite-registry/run.mjs && node tests/intent/run.mjs && node tests/check-status/run.mjs && node tests/summary-counters/run.mjs && node tests/edit-refusals/run.mjs && node tests/export-warnings/run.mjs && node tests/diff-families/run.mjs && node tests/diff-next-steps/run.mjs && node tests/compose-inputs/run.mjs && node tests/datamodel-inputs/run.mjs && node tests/des-vs-uml/run.mjs && node tests/scan-vs-compose/run.mjs && node tests/review-vs-verify/run.mjs && node tests/edit-ops/run.mjs && node tests/route-causality/run.mjs && node tests/layout-growth/run.mjs && node tests/ports-sides/run.mjs && node tests/text-wrap/run.mjs && node tests/row-spacing/run.mjs && node tests/card-contract/run.mjs && node tests/card-vs-text/run.mjs && node tests/checks-line/run.mjs && node tests/reading-order/run.mjs && node tests/verdict-table/run.mjs && node tests/model-hash/run.mjs && node tests/schema-registry/run.mjs && node tests/export-artifacts/run.mjs && node tests/client-bundle/run.mjs && node tests/packaging/run.mjs && node tests/tarball/run.mjs && node tests/locale-pairs/run.mjs && node tests/gate-text/run.mjs && node tests/examples/run.mjs && node tests/diagram-card/run.mjs && node tests/diagram-diff/run.mjs && node tests/reading-shapes/run.mjs && node tests/diagram-review/run.mjs && node tests/diagram-out/run.mjs && node tests/card-blocks/run.mjs && node tests/uml-hash/run.mjs && node tests/gate-config/run.mjs && node tests/tool-timeouts/run.mjs && node tests/full-path/run.mjs && node tests/release-steps/run.mjs && node tests/config-live/run.mjs && node tests/refusal-schema/run.mjs && node tests/view-agreement/run.mjs && node tests/shape-dispatch/run.mjs && node tests/abort/run.mjs && node tests/component-claims/run.mjs && node tests/status-per-tool/run.mjs && node tests/code-inventory/run.mjs && node tests/diagram-mount/run.mjs && node tests/annotation/run.mjs && node tests/injection/run.mjs && node tests/annotation-editor/run.mjs && node tests/model-file/run.mjs && node tests/uml-complex/run.mjs && node tests/export-extras/run.mjs && node tests/version/run.mjs && node tests/compatibility/run.mjs && node tests/apply-smoke.mjs && node tests/memory/run.mjs && node tests/skills/run.mjs && node tests/gate/run.mjs && node tests/skill-routing/run.mjs && node tests/toolset/run.mjs && node tests/principles/run.mjs && node tests/feature-checklist/run.mjs && node tests/usage/run.mjs && node tests/translation/run.mjs && node tests/documentation/run.mjs && node tests/contributing/run.mjs && node tests/routing-map/run.mjs && node tests/report-reading/run.mjs && node tests/structure/run.mjs && node tests/automaton/run.mjs && node tests/diagram/run.mjs && node tests/plantuml-corpus/run.mjs && node tests/client/run.mjs && node tests/render/run.mjs && node tests/cycle-break/run.mjs && node tests/layering/run.mjs && node tests/ordering/run.mjs && node tests/coords/run.mjs && node tests/channels/run.mjs && node tests/components/run.mjs && node tests/placement/run.mjs && node tests/jog/run.mjs && node tests/separate/run.mjs && node tests/lift/run.mjs && node tests/repair/run.mjs && node tests/ports/run.mjs && node tests/labels/run.mjs && node tests/blocks/run.mjs && node tests/skill-table/run.mjs && node tests/names/run.mjs && node tests/clearance/run.mjs && node tests/arrows/run.mjs && node tests/directives/run.mjs && node tests/declaration/run.mjs && node tests/boundary/run.mjs && node tests/edge/run.mjs && node tests/note/run.mjs && node tests/marked-edge/run.mjs && node tests/resolve/run.mjs && node tests/page-blocks/run.mjs && node tests/mermaid-node/run.mjs && node tests/mermaid-chain/run.mjs && node tests/presentation/run.mjs && node tests/routing/run.mjs && node tests/tool-routing/run.mjs && node tests/tools/run.mjs && node tests/baseline/run.mjs && node tests/granularity/run.mjs && node tests/exporters/run.mjs && node tests/report-view/run.mjs && node tests/contracts/run.mjs && node tests/tool-boundary/run.mjs && node tests/negatives/run.mjs && node tests/external/run.mjs",
     "test:full": "npm run build && node tests/full-suite.mjs",
     "check": "npm run lint:md && npm run test:engine",
     "build:client": "node scripts/build-client.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/dsh-agent": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
-    "@deepseek-ai/dsh-llm": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
-    "@deepseek-ai/dsh-session": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
-    "@deepseek-ai/dsh-skill-filesystem": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1",
+    "@deepseek-ai/dsh-agent": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
+    "@deepseek-ai/dsh-session": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4",
     "@deepseek-ai/schemastery": "^3.18.5",
-    "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1"
+    "dsh": "^0.1.7-alpha.2 || ^0.1.7-rc.1 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.4 || ^0.2.2-rc.1 || ^0.2.3-alpha.2 || ^0.2.3-alpha.3 || ^0.3.0-rc.1 || ^0.3.0-rc.4"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/dsh-agent": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-cordis-host-runner": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-error": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-fs": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-home-paths": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-ptc-runtime": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-sandbox": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-sandbox-policy": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-scope": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-session": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-skill": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-skill-filesystem": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-system-prompt": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-user-approval": "^0.3.0-rc.1",
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/dsh-agent": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-cordis-host-runner": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-error": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-fs": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-home-paths": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-ptc-runtime": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-sandbox": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-sandbox-policy": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-scope": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-session": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-skill": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-skill-filesystem": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-system-prompt": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-user-approval": "^0.3.0-rc.4",
     "@deepseek-ai/schemastery": "^3.19.0",
     "@types/node": "^26.6.5",
     "c8": "^12.0.0",
@@ -130,7 +131,7 @@
     "name": "AmethystLuna",
     "url": "https://github.com/AmethystLuna"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": "https://github.com/AmethystLuna/dsh-model-everything",
   "funding": {
     "type": "custom",

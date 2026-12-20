@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/AmethystLuna/dsh-model-everything/actions/workflows/dsh-bundle.yml"><img src="https://github.com/AmethystLuna/dsh-model-everything/actions/workflows/dsh-bundle.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-red.svg" alt="License: MITNC-1.0"></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/node-%3E%3D20-blue.svg" alt="Node 20+"></a>
   <a href="https://afdian.com/a/amethystluna"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-Afdian-946CE6" alt="Sponsor on Afdian"></a>
 </p>
@@ -411,10 +411,10 @@ The published work behind the checks — and which checks have none — is in [d
 
 ## License and security
 
-MIT, see [LICENSE](LICENSE). Security policy in [SECURITY.md](SECURITY.md).
+Source-available under MITNC-1.0 (MIT + NO CLAUDE), see [LICENSE](LICENSE) and [the license upstream](https://github.com/the-shop/mitnc). It is not OSI-approved open source. Security policy in [SECURITY.md](SECURITY.md).
 
 ## Sponsor
 
-This plugin is open source under the MIT license. If it saves you time, you can support development on [Afdian](https://afdian.com/a/amethystluna).
+This plugin is source-available under the MITNC-1.0 license. If it saves you time, you can support development on [Afdian](https://afdian.com/a/amethystluna).
 
 Sponsorship is voluntary and changes neither the license nor the features.
