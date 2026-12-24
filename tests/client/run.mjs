@@ -73,6 +73,8 @@ test('the factory returns a plugin that injects the slot service', () => {
   })
   if (plugin === null || typeof plugin !== 'object') throw new Error('the factory returned ' + String(plugin))
   if (!Array.isArray(plugin.inject) || !plugin.inject.includes('slots')) throw new Error('inject: ' + JSON.stringify(plugin.inject))
+  if (!plugin.inject.includes('remote.commands')) throw new Error('the associated commands key must stay dotted for the old Cordis releases: ' + JSON.stringify(plugin.inject))
+  if (plugin.inject.includes('remote:commands')) throw new Error('the colon key is not understood by Cordis before 4.2.2-alpha.3: ' + JSON.stringify(plugin.inject))
   if (typeof plugin.apply !== 'function') throw new Error('no apply')
 })
 

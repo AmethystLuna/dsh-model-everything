@@ -1868,7 +1868,9 @@ export default function factory(require: (name: string) => unknown): PluginShape
   return {
     // `theme` and `uiResponsive` publish the `useTheme` / `useMobile` standard props the views read.
     // Injecting them makes the plugin start after both exist, and unload with them.
-  inject: ['slots', 'theme', 'uiResponsive', 'remote', 'remote.commands'],
+    // Keep the dotted key: Cordis before 4.2.2-alpha.3 only resolves it, while DSH 0.4 normalizes
+    // the old spelling to its new colon form. This keeps the same client bundle working on both.
+    inject: ['slots', 'theme', 'uiResponsive', 'remote', 'remote.commands'],
     mount: (ctx: SlotContext, options: MountOptions = {}) => mountWhiteboard(React, ctx, options),
     apply(ctx: SlotContext) {
       services = ctx

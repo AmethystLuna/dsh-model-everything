@@ -10,11 +10,11 @@ the same evidence the same way; this is the copy for this package.
 | Item | Value |
 |---|---|
 | Host | Windows 11 (x64), build 19045 |
-| Node.js | v24.17.0 (earlier rounds) · v24.22.3 (rounds of 2026-12-02) |
-| npm | 11.13.0 (earlier rounds) · 11.19.1 (rounds of 2026-12-02) |
+| Node.js | v24.17.0 (earlier rounds) · v24.22.3 (rounds of 2026-12-02) · v24.23.0 (round of 0.4.0-alpha.1) |
+| npm | 11.13.0 (earlier rounds) · 11.19.1 (rounds of 2026-12-02) · 11.21.3 (round of 0.4.0-alpha.1) |
 | pnpm | 11.21.0 |
-| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) · 2026-11-24 (0.2.3-alpha.2: three rows, Web page) · 2026-12-02 (0.2.3-alpha.3: three rows, host dispatch through NativeToolRegistry, Web page) · 2026-12-14 (0.3.0-rc.1: three rows, headless round, real reports from the installed copy) · 2026-12-20 (0.3.0-rc.4: headless round, real reports from the installed copy) |
-| Package under test | `dsh-model-everything` 0.8.1 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram`). |
+| Test date | 2026-10-16 (ten-release sweep) · 2026-10-18 (0.2.1-rc.2: mount, tool list, live scan) · 2026-10-18 (the published 0.1.0 artifact) · 2026-10-27 (0.2.1-rc.4: three rows, full round, plus the three drawing tools called from the installed copy) · 2026-11-24 (0.2.3-alpha.2: three rows, Web page) · 2026-12-02 (0.2.3-alpha.3: three rows, host dispatch through NativeToolRegistry, Web page) · 2026-12-14 (0.3.0-rc.1: three rows, headless round, real reports from the installed copy) · 2026-12-20 (0.3.0-rc.4: headless round, real reports from the installed copy) · 2026-12-24 (0.4.0-alpha.1: headless round, installed copy smoke) |
+| Package under test | `dsh-model-everything` 0.8.2 (bundle patch `cordis.patch.yml`, entry ids `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram`). |
 
 ## Method (one disposable dsh tree per version)
 
@@ -62,6 +62,23 @@ does not consult. The probe therefore runs from the dsh tree and lends the copy 
 `@deepseek-ai` scope through a junction, removed again on the way out.
 
 ## Results
+
+### Round: 0.4.0-alpha.1 (2026-12-24, headless)
+
+0.4.0-alpha.1 was installed into its own npm prefix under one task scratch root, with Node.js 24.23.0, npm 11.21.3 and pnpm 11.21.0, and a fresh `DSH_HOME`. This package was packed with `npm pack` and installed as a `file:` tarball into a disposable profile created from the headless template. The same profile carried the two sibling tarballs for their own rounds.
+
+| step | result |
+|---|---|
+| `dsh plugin --profile round add "file:…dsh-model-everything-0.8.2.tgz"` | pass — admitted without `allow-version` |
+| `--dump-config` | pass — rows `dsh-model-everything`, `dsh-model-everything-gate` and `dsh-model-everything-diagram` present; no refusal |
+| the installed copy | pass — shipped `skills/`, `locale/`, `gate/`, `diagram/`, `lib/` and `examples/`; resolved peers from the host tree |
+| headless boot with a fake key | pass — reached the provider stage and stopped with `TRANSPORT`; no plugin load error or compatibility refusal |
+| the installed copy's `lib/` | pass — `tests/apply-smoke.mjs` registered the tools and the drawing tool answered with SVG and a report; `tests/client/run.mjs` passed |
+| `plugin remove dsh-model-everything` | pass — the three rows were gone from `--dump-config` |
+
+This release adds `0.4.0-alpha.1` to the declared range only after this round. It keeps the dotted `remote.commands` key. Cordis 4.2.0 (DSH 0.3.0-rc.1) does not accept `remote:commands`, while the 0.4.0-alpha.1 runtime silently normalizes the dotted key to its new colon form. A direct Cordis probe confirmed that the dotted key applies on both releases and the colon key applies only on alpha. It also moves the development toolchain to `0.4.0-alpha.1`.
+
+**What it does not establish**: a Web/desktop round (the client half was checked by the repository's client suites against the installed copy, not in a live page), loader-level composition beyond `--dump-config`, and a live model session (the boot stops at the provider stage).
 
 ### Round: 0.3.0-rc.4 (2026-12-20, headless)
 
